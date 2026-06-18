@@ -1,25 +1,51 @@
 import { HttpRouter, HttpServer } from "@effect/platform"
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
+import { NodeHttpClient, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import {
   AppConfig,
   AssignmentRepository,
+  AssignmentService,
   DatabaseLive,
   QuestionRepository,
-  SubmissionRepository
+  RubricGenerator,
+  StudentService,
+  SubmissionRepository,
+  SubmissionService
 } from "@goblins/core"
 import { Effect, Layer } from "effect"
 import { createServer } from "node:http"
-import { apiRouter } from "./http/apiRoutes"
 import { healthRouter } from "./http/healthRoutes"
+import { studentRouter } from "./http/studentRoutes"
+import { teacherRouter } from "./http/teacherRoutes"
 
 /**
- * API service entrypoint. Composes the route modules and serves them, wiring in
- * the repository layers so the (deferred) handlers can depend on them without
- * changing this bootstrap. The Postgres driver connects lazily, so /health is
- * available even when the database is unreachable.
+ * API service entrypoint. Composes the route modules and wires the dependency
+ * graph: HTTP handlers -> services -> (repositories + RubricGenerator) ->
+ * (Postgres + HttpClient + config). Each layer is provided exactly once.
  */
 
-const router = HttpRouter.concatAll(healthRouter, apiRouter)
+const router = HttpRouter.concatAll(healthRouter, teacherRouter, studentRouter)
+
+// Data-access layers; all need the SqlClient from DatabaseLive.
+const RepositoriesLive = Layer.mergeAll(
+  AssignmentRepository.Default,
+  QuestionRepository.Default,
+  SubmissionRepository.Default
+)
+
+// Business-logic layers. They consume the repositories and the rubric
+// generator; the base layers (Postgres, HttpClient, config) are supplied here
+// so the resulting layer is fully self-contained.
+const ServicesLive = Layer.mergeAll(
+  AssignmentService.Default,
+  StudentService.Default,
+  SubmissionService.Default
+).pipe(
+  Layer.provide(RepositoriesLive),
+  Layer.provide(RubricGenerator.Default),
+  Layer.provide(DatabaseLive),
+  Layer.provide(NodeHttpClient.layer),
+  Layer.provide(AppConfig.Default)
+)
 
 // The listen port is config-driven, so the server layer is built inside an effect.
 const ServerLive = Layer.unwrapEffect(
@@ -29,17 +55,10 @@ const ServerLive = Layer.unwrapEffect(
   })
 ).pipe(Layer.provide(AppConfig.Default))
 
-const ServicesLive = Layer.mergeAll(
-  AssignmentRepository.Default,
-  QuestionRepository.Default,
-  SubmissionRepository.Default
-).pipe(Layer.provide(DatabaseLive))
-
 const HttpLive = HttpServer.serve(router).pipe(
   HttpServer.withLogAddress,
   Layer.provide(ServerLive),
-  Layer.provide(ServicesLive),
-  Layer.provide(AppConfig.Default)
+  Layer.provide(ServicesLive)
 )
 
 NodeRuntime.runMain(Layer.launch(HttpLive))

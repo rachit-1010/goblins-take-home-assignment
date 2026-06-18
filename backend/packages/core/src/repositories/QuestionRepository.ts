@@ -40,7 +40,32 @@ export class QuestionRepository extends Effect.Service<QuestionRepository>()(
           Effect.flatMap(decode)
         )
 
-      return { createQuestion, listByAssignment } as const
+      const findById = (id: string) =>
+        sql`SELECT ${columns} FROM question WHERE id = ${id} LIMIT 1`.pipe(
+          Effect.flatMap(decode),
+          Effect.map((rows) => (rows.length > 0 ? rows[0]! : undefined))
+        )
+
+      const countByAssignment = (assignmentId: string) =>
+        sql<{ count: number }>`SELECT count(*)::int AS "count" FROM question WHERE assignment_id = ${assignmentId}`.pipe(
+          Effect.map((rows) => rows[0]?.count ?? 0)
+        )
+
+      /** Save a generated/edited rubric onto a question. */
+      const updateRubric = (id: string, rubric: Rubric) =>
+        sql<{ id: string }>`
+          UPDATE question SET rubric = ${JSON.stringify(rubric)}::jsonb, updated_at = now()
+          WHERE id = ${id} RETURNING id
+        `
+
+      /** Teacher edit of a question's prompt and rubric (before publish). */
+      const update = (id: string, prompt: string, rubric: Rubric) =>
+        sql<{ id: string }>`
+          UPDATE question SET prompt = ${prompt}, rubric = ${JSON.stringify(rubric)}::jsonb, updated_at = now()
+          WHERE id = ${id} RETURNING id
+        `
+
+      return { createQuestion, listByAssignment, findById, countByAssignment, updateRubric, update } as const
     })
   }
 ) {}

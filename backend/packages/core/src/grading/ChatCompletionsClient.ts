@@ -1,7 +1,8 @@
-import { HttpClient, HttpClientRequest } from "@effect/platform"
+import { HttpClient } from "@effect/platform"
 import { Effect, Schema } from "effect"
 import { Grade } from "../domain/Grade"
 import type { Rubric } from "../domain/Rubric"
+import { postChatCompletion } from "./chatCompletions"
 import { ModelError, type GradeRequest } from "./ModelClient"
 
 /**
@@ -28,14 +29,6 @@ const buildUserText = (prompt: string, rubric: Rubric): string => {
 
 const decodeGrade = Schema.decodeUnknown(Grade)
 
-// OpenAI-style responses nest the assistant text at choices[0].message.content.
-// We read defensively because we don't control the upstream shape.
-const extractContent = (payload: unknown): string => {
-  const choices = (payload as { choices?: ReadonlyArray<{ message?: { content?: unknown } }> }).choices
-  const content = choices?.[0]?.message?.content
-  return typeof content === "string" ? content : ""
-}
-
 const parseJson = (content: string) =>
   Effect.try({
     try: () => JSON.parse(content) as unknown,
@@ -55,9 +48,11 @@ export const make = (options: ChatCompletionsOptions) =>
     const grade = (request: GradeRequest) =>
       Effect.gen(function* () {
         const dataUrl = `data:image/png;base64,${Buffer.from(request.image).toString("base64")}`
-        const body = {
+        const content = yield* postChatCompletion(client, {
+          baseUrl: options.baseUrl,
+          apiKey: options.apiKey,
           model: options.model,
-          response_format: { type: "json_object" },
+          jsonObject: true,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             {
@@ -68,31 +63,10 @@ export const make = (options: ChatCompletionsOptions) =>
               ]
             }
           ]
-        }
-
-        const httpRequest = HttpClientRequest.post(`${options.baseUrl}/chat/completions`).pipe(
-          HttpClientRequest.setHeaders({
-            Authorization: `Bearer ${options.apiKey}`,
-            "Content-Type": "application/json"
-          }),
-          HttpClientRequest.bodyUnsafeJson(body)
-        )
-
-        const response = yield* client.execute(httpRequest)
-
-        // The HttpClient does not fail on non-2xx by default; surface upstream
-        // errors (e.g. 429) as a retryable ModelError carrying the status.
-        if (response.status >= 400) {
-          return yield* Effect.fail(
-            new ModelError({ reason: `model returned ${response.status}`, status: response.status })
-          )
-        }
-
-        const payload = yield* response.json
-        const parsed = yield* parseJson(extractContent(payload))
+        })
+        const parsed = yield* parseJson(content)
         return yield* decodeGrade(parsed)
       }).pipe(
-        Effect.scoped,
         // Normalise any failure (HTTP, parse, decode) into a ModelError so the
         // worker has a single error type to reason about for retries.
         Effect.catchAll((error) =>

@@ -29,6 +29,12 @@ export class AssignmentRepository extends Effect.Service<AssignmentRepository>()
           Effect.flatMap(decode)
         )
 
+      const findById = (id: string) =>
+        sql`SELECT ${columns} FROM assignment WHERE id = ${id} LIMIT 1`.pipe(
+          Effect.flatMap(decode),
+          Effect.map((rows) => (rows.length > 0 ? rows[0]! : undefined))
+        )
+
       const findByAccessCode = (accessCode: string) =>
         sql`SELECT ${columns} FROM assignment WHERE access_code = ${accessCode} LIMIT 1`.pipe(
           Effect.flatMap(decode),
@@ -38,7 +44,7 @@ export class AssignmentRepository extends Effect.Service<AssignmentRepository>()
       const publish = (id: string) =>
         sql`UPDATE assignment SET published_at = now(), updated_at = now() WHERE id = ${id}`
 
-      return { createAssignment, listByTeacher, findByAccessCode, publish } as const
+      return { createAssignment, listByTeacher, findById, findByAccessCode, publish } as const
     })
   }
 ) {}

@@ -5,6 +5,7 @@
 export * from "./config/AppConfig"
 
 export * from "./domain/Assignment"
+export * from "./domain/errors"
 export * from "./domain/Grade"
 export * from "./domain/GradingJob"
 export * from "./domain/Question"
@@ -20,3 +21,8 @@ export * from "./repositories/SubmissionRepository"
 
 export * from "./grading/ModelClient"
 export * from "./grading/ModelClientLive"
+export * from "./grading/RubricGenerator"
+
+export * from "./services/AssignmentService"
+export * from "./services/StudentService"
+export * from "./services/SubmissionService"
