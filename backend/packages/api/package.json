@@ -1,0 +1,13 @@
+{
+  "name": "@goblins/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform": "0.96.2",
+    "@effect/platform-node": "0.107.0",
+    "@effect/sql-pg": "0.52.1",
+    "@goblins/core": "workspace:*",
+    "effect": "3.21.4"
+  }
+}
