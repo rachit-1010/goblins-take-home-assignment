@@ -5,6 +5,7 @@ import {
   AssignmentRepository,
   AssignmentService,
   DatabaseLive,
+  LoadTestRepository,
   QuestionRepository,
   RubricGenerator,
   StudentService,
@@ -14,6 +15,7 @@ import {
 import { Effect, Layer } from "effect"
 import { createServer } from "node:http"
 import { healthRouter } from "./http/healthRoutes"
+import { loadTestRouter } from "./http/loadTestRoutes"
 import { metricsRouter } from "./http/metricsRoutes"
 import { mockModelRouter } from "./http/mockModelRoutes"
 import { studentRouter } from "./http/studentRoutes"
@@ -40,14 +42,16 @@ const router = HttpRouter.concatAll(
   teacherRouter,
   studentRouter,
   metricsRouter,
-  mockModelRouter
+  mockModelRouter,
+  loadTestRouter
 ).pipe(HttpMiddleware.cors(corsAllowedOrigins.length > 0 ? { allowedOrigins: corsAllowedOrigins } : undefined))
 
 // Data-access layers; all need the SqlClient from DatabaseLive.
 const RepositoriesLive = Layer.mergeAll(
   AssignmentRepository.Default,
   QuestionRepository.Default,
-  SubmissionRepository.Default
+  SubmissionRepository.Default,
+  LoadTestRepository.Default
 )
 
 // Domain layer exposed to the HTTP handlers: the services, plus the

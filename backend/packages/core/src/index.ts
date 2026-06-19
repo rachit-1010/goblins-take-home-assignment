@@ -16,6 +16,7 @@ export * from "./domain/SubmissionStatus"
 export * from "./db/Database"
 
 export * from "./repositories/AssignmentRepository"
+export * from "./repositories/LoadTestRepository"
 export * from "./repositories/QuestionRepository"
 export * from "./repositories/SubmissionRepository"
 

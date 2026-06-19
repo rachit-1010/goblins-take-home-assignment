@@ -1,16 +1,13 @@
 import { NodeRuntime } from "@effect/platform-node"
-import { SqlClient } from "@effect/sql"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { DatabaseLive } from "../db/Database"
+import { LoadTestRepository } from "../repositories/LoadTestRepository"
 
-/**
- * Remove all load-test data (assignments seeded as teacher 'LoadTest', cascading
- * to their questions and submissions), so the DB is clean between runs.
- */
+/** CLI: remove all load-test data (synthetic 'LoadTest' assignments and cascade). */
 const program = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient
-  const deleted = yield* sql<{ id: string }>`DELETE FROM assignment WHERE teacher_name = 'LoadTest' RETURNING id`
-  yield* Effect.logInfo(`Removed ${deleted.length} load-test assignment(s)`)
+  const repo = yield* LoadTestRepository
+  const removed = yield* repo.cleanup()
+  yield* Effect.logInfo(`Removed ${removed} load-test assignment(s)`)
 })
 
-NodeRuntime.runMain(program.pipe(Effect.provide(DatabaseLive)))
+NodeRuntime.runMain(program.pipe(Effect.provide(LoadTestRepository.Default.pipe(Layer.provide(DatabaseLive)))))

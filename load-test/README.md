@@ -1,54 +1,48 @@
 # Load Testing the Grading Pipeline
 
-A repeatable, **$0** load test of the Goblins grading path. It drives the real
-`POST /api/submissions/:id` → queue → worker → model flow (see [infra.md](../infra.md)).
+A repeatable, **$0** load test of the grading path. It drives the real
+`POST /api/submissions/:id` → queue → worker → model flow against the deployed
+instance. The submissions it creates are flagged `synthetic`, so they grade
+against the built-in mock model instead of OpenRouter — free, infinitely
+re-runnable, and **real student grading is never affected** (see ADR 0004 and
+`/api/loadtest/*`).
 
-**Safe to run against the live instance.** The seed marks its assignment
-`synthetic = true`; the worker routes synthetic submissions to the **mock**
-model and everything else to the real model — per job. So a load test costs
-nothing and never disturbs real student grading, with **no env change or
-redeploy** (the deployed instance keeps `GRADING_MODEL=openrouter`). Locally you
-can also just set `GRADING_MODEL=mock` to send everything to the mock.
+## Run it (only k6 needed)
+
+```sh
+brew install k6
+k6 run load-test/spike.js
+```
+
+That's it — no database, no `.env`, no Node/pnpm. The script seeds its own data
+via the API (`/api/loadtest/seed`) in `setup()` and cleans up in `teardown()`.
+
+Point it at a different target (e.g. a local backend) with:
+
+```sh
+k6 run -e API_BASE=http://localhost:3000 load-test/spike.js
+```
 
 ## What it measures
 
-- **`submit_latency`** — how fast the API accepts a submission under spike (this must stay low even when the backlog is large).
-- **`time_to_grade`** — end-to-end time from submit to a graded result (queue wait + model latency).
-- **`graded_rate`** — fraction of followed submissions that reach `graded`.
-- **`http_req_failed{name:submit}`** — submit error rate.
+- **`http_req_duration{step:submit}`** — accept latency under spike (must stay low).
+- **`time_to_grade`** — submit → graded, end to end.
+- **`http_req_failed`** — error rate.
 
-Thresholds in `spike.js` encode the ship/no-ship call.
+Thresholds in `spike.js` encode the ship/no-ship call. Watch the queue drain live at
+`GET /api/metrics/queue`.
 
-## Prerequisites
+## Knobs
 
-- Backend running: **api** and **worker** (the mock grader is an API route — see ADR 0004).
-- `k6` installed (`brew install k6`).
-- The worker's `MOCK_MODEL_URL` points at the API (default `http://localhost:3000`).
+- `API_BASE` — target (default: the deployed API).
+- `STUDENTS`, `QUESTIONS` — size of the seeded batch (`-e STUDENTS=500`).
+- The spike profile lives in the `options` block of `spike.js`.
+- Worker throughput is tuned on the worker itself: `WORKER_CONCURRENCY`, `WORKER_BATCH_SIZE`.
 
-## Run
+## Local CLI seeding (optional, needs DB access)
 
-```sh
-# 1. Seed submissions (scale with STUDENTS / QUESTIONS). Writes submissions.json here.
-cd backend && STUDENTS=300 QUESTIONS=3 pnpm seed:load
-
-# 2. (optional) watch the queue drain in another terminal
-watch -n1 'curl -s localhost:3000/api/metrics/queue'
-
-# 3. Run the spike
-k6 run load-test/spike.js
-
-# 4. Clean up the seeded rows
-cd backend && pnpm clean:load
-```
-
-## Tuning knobs (env)
-
-- Seed: `STUDENTS`, `QUESTIONS`.
-- k6: `API_BASE`, `PEAK_RATE`, `START_RATE`, `HOLD`, `RAMP`, `MAX_VUS`, `PRE_VUS`.
-- Worker throughput: `WORKER_CONCURRENCY`, `WORKER_BATCH_SIZE`, `WORKER_POLL_INTERVAL_MS`.
-- Mock realism: `MOCK_LATENCY_P50_MS`, `MOCK_LATENCY_P95_MS`, `MOCK_ERROR_RATE`.
-
-To prove resilience, raise `MOCK_ERROR_RATE` (e.g. `0.2`) and confirm retries +
-the reaper keep the pipeline correct — no rows stuck in `grading`, no double grades.
+If you're running the backend locally and want to seed directly against the DB
+instead of via the API: `cd backend && pnpm seed:load` (writes `submissions.json`)
+and `pnpm clean:load`. Not needed for the k6 run above.
 
 See [REPORT.md](REPORT.md) for results and the scaling story.
