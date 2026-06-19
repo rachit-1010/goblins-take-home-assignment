@@ -5,14 +5,6 @@ import { Trend } from "k6/metrics"
 
 // Goblins grading pipeline — testing-day spike test.
 // A burst of students submit work; we follow each one until it's graded.
-//
-// Self-contained: it seeds its own synthetic data via the API and cleans up
-// after. Synthetic submissions grade against the built-in mock, so this costs
-// nothing and never touches real grading. No DB, no .env, no setup — just:
-//
-//   k6 run load-test/spike.js
-//
-// Point it elsewhere with:  k6 run -e API_BASE=http://localhost:3000 load-test/spike.js
 
 const API = __ENV.API_BASE || "https://api.goblins.rachitshah.dev"
 const STUDENTS = Number(__ENV.STUDENTS || 300)
@@ -27,6 +19,8 @@ const timeToGrade = new Trend("time_to_grade", true)
 
 // The spike: ramp to 50 submissions/sec, hold, then stop.
 export const options = {
+  // teardown waits for the backlog to drain before deleting data, so give it room.
+  teardownTimeout: "300s",
   scenarios: {
     spike: {
       executor: "ramping-arrival-rate",
@@ -34,6 +28,7 @@ export const options = {
       timeUnit: "1s",
       preAllocatedVUs: 100,
       maxVUs: 400,
+      gracefulStop: "180s",
       stages: [
         { target: 50, duration: "10s" },
         { target: 50, duration: "20s" },
@@ -77,7 +72,12 @@ export default function (data) {
   timeToGrade.add(Date.now() - start)
 }
 
-// Remove the synthetic data we created.
+// Wait for the backlog to finish grading, then remove the synthetic data.
 export function teardown() {
+  for (let i = 0; i < 240; i++) {
+    const q = http.get(`${API}/api/metrics/queue`).json()
+    if (q.pending === 0 && q.grading === 0) break
+    sleep(1)
+  }
   http.post(`${API}/api/loadtest/cleanup`)
 }
