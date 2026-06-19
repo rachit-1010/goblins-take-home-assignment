@@ -1,7 +1,7 @@
 import { Effect, Layer, Redacted } from "effect"
 import { AppConfig } from "../config/AppConfig"
 import { make } from "./ChatCompletionsClient"
-import { ModelClient } from "./ModelClient"
+import { MockModelClient, ModelClient } from "./ModelClient"
 
 /**
  * Provides the `ModelClient` whose implementation is chosen by config: the real
@@ -28,5 +28,19 @@ export const ModelClientLive = Layer.unwrapEffect(
           }
 
     return Layer.effect(ModelClient, make(options))
+  })
+).pipe(Layer.provide(AppConfig.Default))
+
+/**
+ * Always the mock model (points at the mock service), regardless of
+ * GRADING_MODEL. The worker uses this for synthetic load-test submissions.
+ */
+export const MockModelClientLive = Layer.unwrapEffect(
+  Effect.gen(function* () {
+    const config = yield* AppConfig
+    return Layer.effect(
+      MockModelClient,
+      make({ baseUrl: `${config.mock.url}/v1`, apiKey: "", model: "mock" })
+    )
   })
 ).pipe(Layer.provide(AppConfig.Default))

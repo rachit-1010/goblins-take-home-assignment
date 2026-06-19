@@ -12,6 +12,9 @@ export const GradingJob = Schema.Struct({
   attempts: Schema.Number,
   prompt: Schema.String,
   rubric: Rubric,
-  image: Schema.Uint8ArrayFromSelf
+  image: Schema.Uint8ArrayFromSelf,
+  // True when this submission belongs to a load-test (synthetic) assignment, so
+  // the worker grades it with the mock model instead of the real one.
+  synthetic: Schema.Boolean
 })
 export type GradingJob = typeof GradingJob.Type

@@ -14,6 +14,8 @@ import {
 import { Effect, Layer } from "effect"
 import { createServer } from "node:http"
 import { healthRouter } from "./http/healthRoutes"
+import { metricsRouter } from "./http/metricsRoutes"
+import { mockModelRouter } from "./http/mockModelRoutes"
 import { studentRouter } from "./http/studentRoutes"
 import { teacherRouter } from "./http/teacherRoutes"
 
@@ -24,10 +26,13 @@ import { teacherRouter } from "./http/teacherRoutes"
  */
 
 // CORS so the separately-deployed SPA (different origin) can call the API.
-// Default options reflect the request origin and allow the standard methods.
-const router = HttpRouter.concatAll(healthRouter, teacherRouter, studentRouter).pipe(
-  HttpMiddleware.cors()
-)
+const router = HttpRouter.concatAll(
+  healthRouter,
+  teacherRouter,
+  studentRouter,
+  metricsRouter,
+  mockModelRouter
+).pipe(HttpMiddleware.cors())
 
 // Data-access layers; all need the SqlClient from DatabaseLive.
 const RepositoriesLive = Layer.mergeAll(
@@ -36,13 +41,16 @@ const RepositoriesLive = Layer.mergeAll(
   SubmissionRepository.Default
 )
 
-// Business-logic layers. They consume the repositories and the rubric
-// generator; the base layers (Postgres, HttpClient, config) are supplied here
-// so the resulting layer is fully self-contained.
-const ServicesLive = Layer.mergeAll(
+// Domain layer exposed to the HTTP handlers: the services, plus the
+// repositories themselves (the metrics endpoint reads SubmissionRepository
+// directly). RepositoriesLive is both provided to the services and re-exposed;
+// layer memoisation means a single shared instance of each.
+const DomainLive = Layer.mergeAll(
   AssignmentService.Default,
   StudentService.Default,
-  SubmissionService.Default
+  SubmissionService.Default,
+  RepositoriesLive,
+  AppConfig.Default
 ).pipe(
   Layer.provide(RepositoriesLive),
   Layer.provide(RubricGenerator.Default),
@@ -62,7 +70,7 @@ const ServerLive = Layer.unwrapEffect(
 const HttpLive = HttpServer.serve(router).pipe(
   HttpServer.withLogAddress,
   Layer.provide(ServerLive),
-  Layer.provide(ServicesLive)
+  Layer.provide(DomainLive)
 )
 
 NodeRuntime.runMain(Layer.launch(HttpLive))

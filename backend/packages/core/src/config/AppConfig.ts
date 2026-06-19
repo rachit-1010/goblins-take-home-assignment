@@ -31,11 +31,12 @@ export class AppConfig extends Effect.Service<AppConfig>()("@goblins/core/AppCon
       Config.withDefault(Redacted.make(""))
     )
     const openRouterModel = yield* Config.string("OPENROUTER_MODEL").pipe(
-      Config.withDefault("google/gemini-2.0-flash-001")
+      Config.withDefault("google/gemini-2.5-flash")
     )
 
-    const mockPort = yield* Config.integer("MOCK_MODEL_PORT").pipe(Config.withDefault(4000))
-    const mockUrl = yield* Config.string("MOCK_MODEL_URL").pipe(Config.withDefault("http://localhost:4000"))
+    // The mock grader is served by the API itself (see ADR 0004), so this URL
+    // points at the API. In Coolify it's the API's internal hostname.
+    const mockUrl = yield* Config.string("MOCK_MODEL_URL").pipe(Config.withDefault("http://localhost:3000"))
     const mockLatencyP50Ms = yield* Config.integer("MOCK_LATENCY_P50_MS").pipe(Config.withDefault(900))
     const mockLatencyP95Ms = yield* Config.integer("MOCK_LATENCY_P95_MS").pipe(Config.withDefault(3000))
     const mockErrorRate = yield* Config.number("MOCK_ERROR_RATE").pipe(Config.withDefault(0.02))
@@ -44,13 +45,18 @@ export class AppConfig extends Effect.Service<AppConfig>()("@goblins/core/AppCon
     const workerPollIntervalMs = yield* Config.integer("WORKER_POLL_INTERVAL_MS").pipe(Config.withDefault(500))
     const workerBatchSize = yield* Config.integer("WORKER_BATCH_SIZE").pipe(Config.withDefault(10))
     const workerMaxAttempts = yield* Config.integer("WORKER_MAX_ATTEMPTS").pipe(Config.withDefault(3))
+    // In-process retry of a model call before the submission is failed/requeued.
+    const workerMaxRetries = yield* Config.integer("WORKER_MAX_RETRIES").pipe(Config.withDefault(4))
+    const workerRetryBaseMs = yield* Config.integer("WORKER_RETRY_BASE_MS").pipe(Config.withDefault(200))
+    // Reaper: recover rows stuck in `grading` (e.g. a worker crashed mid-call).
+    const reaperIntervalMs = yield* Config.integer("REAPER_INTERVAL_MS").pipe(Config.withDefault(15_000))
+    const gradingStaleMs = yield* Config.integer("GRADING_STALE_MS").pipe(Config.withDefault(60_000))
 
     return {
       api: { port: apiPort },
       grading: { model, timeoutMs: gradingTimeoutMs },
       openRouter: { baseUrl: openRouterBaseUrl, apiKey: openRouterApiKey, model: openRouterModel },
       mock: {
-        port: mockPort,
         url: mockUrl,
         latencyP50Ms: mockLatencyP50Ms,
         latencyP95Ms: mockLatencyP95Ms,
@@ -60,7 +66,11 @@ export class AppConfig extends Effect.Service<AppConfig>()("@goblins/core/AppCon
         concurrency: workerConcurrency,
         pollIntervalMs: workerPollIntervalMs,
         batchSize: workerBatchSize,
-        maxAttempts: workerMaxAttempts
+        maxAttempts: workerMaxAttempts,
+        maxRetries: workerMaxRetries,
+        retryBaseMs: workerRetryBaseMs,
+        reaperIntervalMs,
+        gradingStaleMs
       }
     } as const
   })

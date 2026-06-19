@@ -28,7 +28,7 @@ Student submit (PNG)
    [ Worker(s) ] ──claim pending row (FOR UPDATE SKIP LOCKED)─────────────┘
         │           flip pending → grading
         ▼
-   model call ──▶ [ Mock model svc ]  (or real OpenRouter when toggled)
+   model call ──▶ [ mock route in API ]  (synthetic/load-test) or real OpenRouter
         │
         └── write score/reasoning/confidence, status → graded (or failed)
 ```
@@ -62,7 +62,9 @@ Why `pending` and `grading` are distinct states (load-bearing):
 
 ## 5. Mock Model Endpoint
 
-A standalone service implementing the same grading interface as the real model, built for **fidelity where it matters for load**:
+An OpenAI-compatible `POST /v1/chat/completions` endpoint **served by the API**
+(folded in to avoid a separate container — see [ADR 0004](docs/adr/0004-fold-mock-into-api.md)),
+built for **fidelity where it matters for load**:
 
 - **Configurable latency distribution** (e.g. p50/p95 calibrated from a short real OpenRouter run).
 - **Error / 429 injection** at a configurable rate, so we test retry/backoff and failure handling — not just a happy-path sleep.
@@ -103,15 +105,15 @@ The deliberate MVP choices (Postgres queue, bytea images) are documented precise
 - **Database: Postgres** (existing on the VPS; a fresh `goblins` database).
 - **Frontend: React + Vite SPA** (see [product.md](product.md) §7) consuming the Effect API.
 - **Load testing: k6.**
-- **Mock model: a small standalone Effect service.**
+- **Mock grader: an API route** (`/v1/chat/completions`), used only by load tests (see ADR 0004).
 
 ## 9. Deployment Topology (Coolify on the owner's VPS)
 
 Services:
-1. **web/API** (Effect HTTP + serves/SPA backend).
+1. **web/API** (Effect HTTP; also hosts the mock grader route for load tests).
 2. **worker(s)** — separate service, scalable to N replicas.
-3. **mock-model** — separate service.
-4. **Postgres** — existing; new `goblins` database.
+3. **Postgres** — existing; new `goblins` database.
+4. **frontend** — static SPA.
 
 Hardware is not the constraint (dedicated VPS), so the load test probes **our pipeline's** behavior — concurrency, backpressure, queue drain, model-call cost/latency — not the box. The whole thing is deployable and the load test runnable against the deployed environment.
 

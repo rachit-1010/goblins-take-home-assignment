@@ -50,9 +50,10 @@ export class SubmissionRepository extends Effect.Service<SubmissionRepository>()
             RETURNING s.id, s.question_id, s.image, s.attempts
           )
           SELECT u.id AS "submissionId", u.attempts AS "attempts", u.image AS "image",
-                 q.prompt AS "prompt", q.rubric AS "rubric"
+                 q.prompt AS "prompt", q.rubric AS "rubric", a.synthetic AS "synthetic"
           FROM updated u
           JOIN question q ON q.id = u.question_id
+          JOIN assignment a ON a.id = q.assignment_id
         `.pipe(Effect.flatMap(decodeJobs))
 
       /** Record a successful grade and move the submission to `graded`. */
@@ -141,6 +142,51 @@ export class SubmissionRepository extends Effect.Service<SubmissionRepository>()
           RETURNING id
         `
 
+      /**
+       * Reaper: rescue submissions stuck in `grading` longer than staleSeconds
+       * (a worker likely died mid-call). Requeue if attempts remain, otherwise
+       * fail. Returns how many rows were reaped. See docs/adr/0002.
+       */
+      const reapStale = (staleSeconds: number, maxAttempts: number) =>
+        sql<{ id: string }>`
+          UPDATE submission
+          SET status = CASE WHEN attempts >= ${maxAttempts} THEN 'failed' ELSE 'pending' END,
+              error = CASE WHEN attempts >= ${maxAttempts} THEN 'grading timed out' ELSE error END,
+              updated_at = now()
+          WHERE status = 'grading' AND updated_at < now() - make_interval(secs => ${staleSeconds})
+          RETURNING id
+        `.pipe(Effect.map((rows) => rows.length))
+
+      /** A snapshot of the queue for observability: counts per status + backlog age. */
+      const queueStats = () =>
+        sql<{
+          notStarted: number
+          pending: number
+          grading: number
+          graded: number
+          failed: number
+          oldestPendingAgeMs: number
+        }>`
+          SELECT
+            count(*) FILTER (WHERE status = 'not_started')::int AS "notStarted",
+            count(*) FILTER (WHERE status = 'pending')::int AS "pending",
+            count(*) FILTER (WHERE status = 'grading')::int AS "grading",
+            count(*) FILTER (WHERE status = 'graded')::int AS "graded",
+            count(*) FILTER (WHERE status = 'failed')::int AS "failed",
+            COALESCE(EXTRACT(EPOCH FROM (now() - min(created_at) FILTER (WHERE status = 'pending'))) * 1000, 0)::int
+              AS "oldestPendingAgeMs"
+          FROM submission
+        `.pipe(
+          Effect.map((rows) => rows[0] ?? {
+            notStarted: 0,
+            pending: 0,
+            grading: 0,
+            graded: 0,
+            failed: 0,
+            oldestPendingAgeMs: 0
+          })
+        )
+
       return {
         claimPending,
         markGraded,
@@ -151,7 +197,9 @@ export class SubmissionRepository extends Effect.Service<SubmissionRepository>()
         findById,
         listByAssignment,
         listAssignmentIdsByStudent,
-        setTeacherScore
+        setTeacherScore,
+        reapStale,
+        queueStats
       } as const
     })
   }

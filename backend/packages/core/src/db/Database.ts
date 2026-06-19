@@ -10,5 +10,8 @@ import { Config } from "effect"
  * Exposes both `PgClient` and the generic `SqlClient` to the rest of the app.
  */
 export const DatabaseLive = PgClient.layerConfig({
-  url: Config.redacted("DATABASE_URL")
+  url: Config.redacted("DATABASE_URL"),
+  // Pool size matters under load: too few connections serialise concurrent
+  // queries. Tunable so the API and worker can be sized independently.
+  maxConnections: Config.integer("DB_MAX_CONNECTIONS").pipe(Config.withDefault(20))
 })

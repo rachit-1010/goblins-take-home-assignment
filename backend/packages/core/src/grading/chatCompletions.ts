@@ -24,6 +24,24 @@ export interface ChatRequest {
   readonly jsonObject?: boolean
 }
 
+/**
+ * Parse a JSON object out of a model's text response. Real models don't always
+ * honor json_object mode — they may wrap the JSON in ```json fences or add
+ * prose around it — so we strip fences and, failing a direct parse, fall back
+ * to the first `{ … }` span. Throws if no JSON object is present.
+ */
+export const extractJson = (content: string): unknown => {
+  const cleaned = content.replace(/```(?:json)?/gi, "").trim()
+  try {
+    return JSON.parse(cleaned)
+  } catch {
+    const first = cleaned.indexOf("{")
+    const last = cleaned.lastIndexOf("}")
+    if (first !== -1 && last > first) return JSON.parse(cleaned.slice(first, last + 1))
+    throw new Error("no JSON object found in model response")
+  }
+}
+
 // OpenAI-style responses nest the assistant text at choices[0].message.content.
 const extractContent = (payload: unknown): string => {
   const choices = (payload as { choices?: ReadonlyArray<{ message?: { content?: unknown } }> }).choices

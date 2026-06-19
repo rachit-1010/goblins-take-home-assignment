@@ -10,12 +10,12 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "migrate": "node --env-file-if-exists=.env --import tsx packages/core/src/db/migrate.ts",
+    "seed:load": "node --env-file-if-exists=.env --import tsx packages/core/src/scripts/seedLoad.ts",
+    "clean:load": "node --env-file-if-exists=.env --import tsx packages/core/src/scripts/cleanupLoad.ts",
     "dev:api": "tsx watch --env-file-if-exists=.env packages/api/src/main.ts",
     "dev:worker": "tsx watch --env-file-if-exists=.env packages/worker/src/main.ts",
-    "dev:mock-model": "tsx watch --env-file-if-exists=.env packages/mock-model/src/main.ts",
     "start:api": "node --env-file-if-exists=.env --import tsx packages/api/src/main.ts",
-    "start:worker": "node --env-file-if-exists=.env --import tsx packages/worker/src/main.ts",
-    "start:mock-model": "node --env-file-if-exists=.env --import tsx packages/mock-model/src/main.ts"
+    "start:worker": "node --env-file-if-exists=.env --import tsx packages/worker/src/main.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

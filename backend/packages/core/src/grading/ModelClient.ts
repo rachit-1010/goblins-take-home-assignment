@@ -22,14 +22,24 @@ export class ModelError extends Data.TaggedError("ModelError")<{
   readonly status?: number
 }> {}
 
+/** The capability both the real and mock model clients implement. */
+export interface ModelClientService {
+  readonly grade: (request: GradeRequest) => Effect.Effect<Grade, ModelError>
+}
+
 /**
- * The single seam between the grading pipeline and "the model". The worker
- * depends only on this tag; whether it is backed by the real OpenRouter API or
- * the mock service is a layer choice driven by config (see docs/adr/0003).
+ * The seam between the grading pipeline and "the model". `ModelClient` is the
+ * configured client (real OpenRouter in prod, or mock when GRADING_MODEL=mock).
+ * `MockModelClient` is always the mock, so the worker can route synthetic
+ * (load-test) submissions to it per-job — testing the live instance for $0
+ * without changing config (see docs/adr/0003).
  */
 export class ModelClient extends Context.Tag("@goblins/core/ModelClient")<
   ModelClient,
-  {
-    readonly grade: (request: GradeRequest) => Effect.Effect<Grade, ModelError>
-  }
+  ModelClientService
+>() {}
+
+export class MockModelClient extends Context.Tag("@goblins/core/MockModelClient")<
+  MockModelClient,
+  ModelClientService
 >() {}

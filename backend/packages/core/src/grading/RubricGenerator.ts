@@ -2,7 +2,7 @@ import { HttpClient } from "@effect/platform"
 import { Effect, Redacted, Schema } from "effect"
 import { AppConfig } from "../config/AppConfig"
 import { Rubric } from "../domain/Rubric"
-import { postChatCompletion } from "./chatCompletions"
+import { extractJson, postChatCompletion } from "./chatCompletions"
 
 /**
  * Generates a grading rubric for a question prompt via the real OpenRouter
@@ -55,7 +55,7 @@ export class RubricGenerator extends Effect.Service<RubricGenerator>()(
             { role: "user", content: `Problem: ${prompt}` }
           ]
         }).pipe(
-          Effect.flatMap((content) => Effect.try(() => JSON.parse(content) as unknown)),
+          Effect.flatMap((content) => Effect.try(() => extractJson(content))),
           Effect.flatMap(decodeEnvelope),
           Effect.map((envelope) => envelope.criteria),
           // Any failure (HTTP, parse, decode) -> log and fall back, never fail.

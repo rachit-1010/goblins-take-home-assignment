@@ -2,7 +2,7 @@ import { HttpClient } from "@effect/platform"
 import { Effect, Schema } from "effect"
 import { Grade } from "../domain/Grade"
 import type { Rubric } from "../domain/Rubric"
-import { postChatCompletion } from "./chatCompletions"
+import { extractJson, postChatCompletion } from "./chatCompletions"
 import { ModelError, type GradeRequest } from "./ModelClient"
 
 /**
@@ -31,7 +31,7 @@ const decodeGrade = Schema.decodeUnknown(Grade)
 
 const parseJson = (content: string) =>
   Effect.try({
-    try: () => JSON.parse(content) as unknown,
+    try: () => extractJson(content),
     catch: (error) => new ModelError({ reason: `invalid grade JSON: ${String(error)}` })
   })
 
