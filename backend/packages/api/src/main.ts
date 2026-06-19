@@ -26,13 +26,22 @@ import { teacherRouter } from "./http/teacherRoutes"
  */
 
 // CORS so the separately-deployed SPA (different origin) can call the API.
+// Origins are read from the environment here (not Effect Config) because the
+// middleware is applied during static router composition. Set
+// CORS_ALLOWED_ORIGINS (comma-separated) in prod to lock it to the frontend;
+// unset = allow any origin, which is convenient for local dev.
+const corsAllowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0)
+
 const router = HttpRouter.concatAll(
   healthRouter,
   teacherRouter,
   studentRouter,
   metricsRouter,
   mockModelRouter
-).pipe(HttpMiddleware.cors())
+).pipe(HttpMiddleware.cors(corsAllowedOrigins.length > 0 ? { allowedOrigins: corsAllowedOrigins } : undefined))
 
 // Data-access layers; all need the SqlClient from DatabaseLive.
 const RepositoriesLive = Layer.mergeAll(
