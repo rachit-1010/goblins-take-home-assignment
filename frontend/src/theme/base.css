@@ -1,0 +1,264 @@
+/* Base reset + reusable component classes, all driven by palette.css tokens. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--g-bg);
+  color: var(--g-text);
+  font-family: var(--g-font);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.45;
+}
+
+a {
+  color: var(--g-primary-dark);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.4em;
+  line-height: 1.15;
+}
+
+/* Layout helpers */
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 20px 80px;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spread {
+  justify-content: space-between;
+}
+
+.muted {
+  color: var(--g-text-muted);
+}
+
+/* Card */
+.card {
+  background: var(--g-surface);
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius);
+  box-shadow: var(--g-shadow-sm);
+  padding: 20px;
+}
+
+/* Buttons */
+.btn {
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--g-border);
+  background: var(--g-surface);
+  color: var(--g-text);
+  padding: 10px 18px;
+  border-radius: var(--g-radius-sm);
+  cursor: pointer;
+  transition: transform 0.05s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:hover {
+  box-shadow: var(--g-shadow-sm);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--g-primary);
+  border-color: var(--g-primary);
+  color: var(--g-primary-contrast);
+}
+
+.btn-primary:hover {
+  background: var(--g-primary-dark);
+}
+
+.btn-accent {
+  background: var(--g-accent);
+  border-color: var(--g-accent);
+  color: var(--g-accent-contrast);
+}
+
+.btn-lg {
+  padding: 16px 26px;
+  font-size: 1.1rem;
+  border-radius: var(--g-radius);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--g-primary-dark);
+}
+
+/* Inputs */
+.input,
+.textarea {
+  font: inherit;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--g-border);
+  border-radius: var(--g-radius-sm);
+  background: var(--g-surface);
+  color: var(--g-text);
+}
+
+.input:focus,
+.textarea:focus {
+  outline: 2px solid var(--g-primary);
+  outline-offset: 1px;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--g-text-muted);
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--g-surface-alt);
+  color: var(--g-text-muted);
+}
+
+.badge-warn {
+  background: #fff3d6;
+  color: #8a6500;
+}
+
+.badge-success {
+  background: #ddf3e4;
+  color: var(--g-primary-dark);
+}
+
+/* Code / monospace bits (access codes, links) */
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.06em;
+}
+
+/* Growth CTA back to the full Goblins product */
+.goblins-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 700;
+  color: var(--g-accent-contrast);
+  background: var(--g-accent);
+  padding: 12px 20px;
+  border-radius: 999px;
+  box-shadow: var(--g-shadow-sm);
+}
+
+.goblins-cta:hover {
+  filter: brightness(1.03);
+}
+
+/* Whiteboard: full-screen canvas with overlaid top/bottom bars */
+.wb-root {
+  position: fixed;
+  inset: 0;
+  background: #ffffff;
+}
+
+.wb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  cursor: crosshair;
+  touch-action: none; /* prevent touch scroll/zoom while drawing */
+}
+
+.wb-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 20px;
+  background: rgba(255, 255, 255, 0.93);
+  border-bottom: 1px solid var(--g-border);
+  z-index: 2;
+}
+
+.wb-bottombar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 20px;
+  background: rgba(255, 255, 255, 0.93);
+  border-top: 1px solid var(--g-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  z-index: 2;
+}
+
+/* Full-screen overlay for grading / score states */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 247, 242, 0.85);
+  backdrop-filter: blur(2px);
+}
+
+/* Spinner */
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--g-surface-alt);
+  border-top-color: var(--g-primary);
+  border-radius: 50%;
+  animation: g-spin 0.8s linear infinite;
+}
+
+@keyframes g-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

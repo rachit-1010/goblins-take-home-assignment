@@ -1,0 +1,38 @@
+/*
+ * Goblins theme palette — the single source of truth for colors and a few
+ * shape tokens. Edit these variables to restyle the entire app; components
+ * reference them via var(--g-*) and never hard-code colors.
+ */
+:root {
+  /* Surfaces & text */
+  --g-bg: #f5f7f2;
+  --g-surface: #ffffff;
+  --g-surface-alt: #eef1e9;
+  --g-text: #1e241f;
+  --g-text-muted: #5f6b62;
+  --g-border: #d8ded2;
+
+  /* Brand: goblin green */
+  --g-primary: #2f9e58;
+  --g-primary-dark: #237a44;
+  --g-primary-contrast: #ffffff;
+
+  /* Accent: warm amber */
+  --g-accent: #f2a63d;
+  --g-accent-contrast: #25201a;
+
+  /* Status */
+  --g-danger: #d2553f;
+  --g-warn: #d99100;
+  --g-success: #2f9e58;
+  --g-info: #3b7bd1;
+
+  /* Shape & depth */
+  --g-radius: 16px;
+  --g-radius-sm: 10px;
+  --g-shadow: 0 8px 24px rgba(30, 36, 31, 0.09);
+  --g-shadow-sm: 0 2px 8px rgba(30, 36, 31, 0.08);
+
+  /* Type */
+  --g-font: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif;
+}

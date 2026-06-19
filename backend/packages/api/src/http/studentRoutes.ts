@@ -10,6 +10,7 @@ import { handleErrors, json } from "./responses"
 
 const IdParam = Schema.Struct({ id: Schema.String })
 const NameParam = Schema.Struct({ name: Schema.String })
+const NameAssignmentParam = Schema.Struct({ name: Schema.String, assignmentId: Schema.String })
 const JoinBody = Schema.Struct({ accessCode: Schema.String, studentName: Schema.String })
 const SubmitBody = Schema.Struct({ imageBase64: Schema.String })
 
@@ -23,6 +24,13 @@ const listAssignments = Effect.gen(function* () {
   const service = yield* StudentService
   const { name } = yield* HttpRouter.schemaPathParams(NameParam)
   return json(yield* service.listAssignments(name))
+}).pipe(handleErrors)
+
+// Re-open a joined assignment to solve (questions + this student's submissions).
+const assignmentView = Effect.gen(function* () {
+  const service = yield* StudentService
+  const { name, assignmentId } = yield* HttpRouter.schemaPathParams(NameAssignmentParam)
+  return json(yield* service.getAssignmentView(name, assignmentId))
 }).pipe(handleErrors)
 
 // Async grading: accept fast and return 202; the student polls GET below.
@@ -42,6 +50,7 @@ const poll = Effect.gen(function* () {
 export const studentRouter = HttpRouter.empty.pipe(
   HttpRouter.post("/api/assignments/join", join),
   HttpRouter.get("/api/students/:name/assignments", listAssignments),
+  HttpRouter.get("/api/students/:name/assignments/:assignmentId", assignmentView),
   HttpRouter.post("/api/submissions/:id", submit),
   HttpRouter.get("/api/submissions/:id", poll)
 )

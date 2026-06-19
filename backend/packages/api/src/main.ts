@@ -1,4 +1,4 @@
-import { HttpRouter, HttpServer } from "@effect/platform"
+import { HttpMiddleware, HttpRouter, HttpServer } from "@effect/platform"
 import { NodeHttpClient, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import {
   AppConfig,
@@ -23,7 +23,11 @@ import { teacherRouter } from "./http/teacherRoutes"
  * (Postgres + HttpClient + config). Each layer is provided exactly once.
  */
 
-const router = HttpRouter.concatAll(healthRouter, teacherRouter, studentRouter)
+// CORS so the separately-deployed SPA (different origin) can call the API.
+// Default options reflect the request origin and allow the standard methods.
+const router = HttpRouter.concatAll(healthRouter, teacherRouter, studentRouter).pipe(
+  HttpMiddleware.cors()
+)
 
 // Data-access layers; all need the SqlClient from DatabaseLive.
 const RepositoriesLive = Layer.mergeAll(
